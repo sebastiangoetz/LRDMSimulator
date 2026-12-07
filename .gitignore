@@ -8,3 +8,6 @@
 /.project
 *.eps
 /sim.conf
+.metals/metals.lock.db
+.metals/metals.log
+.metals/metals.mv.db
