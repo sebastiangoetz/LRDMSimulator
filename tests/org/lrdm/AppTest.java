@@ -14,7 +14,9 @@ import org.lrdm.topologies.NConnectedTopology;
 import java.io.*;
 import java.nio.channels.FileChannel;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import static org.lrdm.TestUtils.loadProperties;
 import static org.lrdm.TestUtils.props;
@@ -212,6 +214,37 @@ class AppTest {
         sim.getEffector().setStrategy(new BalancedTreeTopologyStrategy(),30);
         sim.getEffector().setStrategy(new FullyConnectedTopology(),40);
         assertDoesNotThrow(() -> sim.run());
+    }
+
+    @Test
+    void testFullyConnectedToBalancedTreeReusesAllowedLinks() throws IOException {
+        initSimulator();
+        sim.initialize(new BalancedTreeTopologyStrategy());
+        Network network = sim.getNetwork();
+        network.setTopologyStrategy(new FullyConnectedTopology(), 1);
+        Set<Link> originalLinks = new HashSet<>(network.getLinks());
+        assertEquals(45, originalLinks.size());
+        assertTrue(originalLinks.stream().anyMatch(link -> linkKey(link).equals("0-1")));
+
+        network.setTopologyStrategy(new BalancedTreeTopologyStrategy(), 10);
+
+        assertEquals(9, network.getLinks().size());
+        assertEquals(
+                Set.of("0-1", "0-2", "0-3", "1-4", "1-5", "2-6", "2-7", "3-8", "3-9"),
+                network.getLinks().stream().map(AppTest::linkKey).collect(java.util.stream.Collectors.toSet()));
+        for(Link link : network.getLinks()) {
+            assertTrue(originalLinks.stream().anyMatch(original -> original == link),
+                    () -> linkKey(link) + " was recreated instead of reused");
+        }
+        for(Mirror mirror : network.getMirrors()) {
+            assertTrue(mirror.getLinks().stream().allMatch(network.getLinks()::contains));
+        }
+    }
+
+    private static String linkKey(Link link) {
+        int first = Math.min(link.getSource().getID(), link.getTarget().getID());
+        int second = Math.max(link.getSource().getID(), link.getTarget().getID());
+        return first + "-" + second;
     }
 
     private MirrorProbe initTimeTest() throws IOException {

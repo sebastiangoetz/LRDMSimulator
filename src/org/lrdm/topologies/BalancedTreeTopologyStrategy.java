@@ -30,7 +30,7 @@ public class BalancedTreeTopologyStrategy extends TopologyStrategy {
         Mirror root = mirrors.get(0);
         mirrors.remove(root);
 
-        return new HashSet<>(createTree(n, root, mirrors, props));
+        return new HashSet<>(createTree(n, root, mirrors, props, new HashMap<>()));
     }
 
     /**Creates the links for a tree structure starting with the root node for all mirrors to be connected.
@@ -39,9 +39,11 @@ public class BalancedTreeTopologyStrategy extends TopologyStrategy {
      * @param root {@link Mirror} the root mirror
      * @param mirrorsToConnect {@link List} of {@link Mirror}s to be put into the tree structure
      * @param props {@link Properties} of the simulation
+     * @param reusableLinks existing links keyed by their endpoint mirrors
      * @return {@link Set} of links of the tree structure
      */
-    private Set<Link> createTree(Network n, Mirror root, List<Mirror> mirrorsToConnect, Properties props) {
+    private Set<Link> createTree(Network n, Mirror root, List<Mirror> mirrorsToConnect, Properties props,
+                                 Map<MirrorPair, Link> reusableLinks) {
         Set<Link> ret = new HashSet<>();
 
         List<Mirror> remainingMirrors = new ArrayList<>(mirrorsToConnect);
@@ -50,11 +52,11 @@ public class BalancedTreeTopologyStrategy extends TopologyStrategy {
 
         if(remainingMirrors.size() > numChilds) {
             //create children and subdivide remaining mirrors among them
-            createAndLinkChildren(n, root, props, numChilds, remainingMirrors, ret, numMirrorsLeft);
+            createAndLinkChildren(n, root, props, numChilds, remainingMirrors, ret, numMirrorsLeft, reusableLinks);
         } else {
             //end recursion, just link the children
             for(int i = 0; i < numMirrorsLeft; i++) {
-                connect(root, remainingMirrors, ret, props);
+                connect(root, remainingMirrors, ret, props, reusableLinks);
             }
         }
 
@@ -70,11 +72,14 @@ public class BalancedTreeTopologyStrategy extends TopologyStrategy {
      * @param remainingMirrors {@link List} of {@link Mirror}s to be put into the current subtree
      * @param ret {@link Set} of {@link Link}s created
      * @param numMirrorsLeft number of mirrors still to be put into the tree
+     * @param reusableLinks existing links keyed by their endpoint mirrors
      */
-    private void createAndLinkChildren(Network n, Mirror root, Properties props, int numChilds, List<Mirror> remainingMirrors, Set<Link> ret, int numMirrorsLeft) {
+    private void createAndLinkChildren(Network n, Mirror root, Properties props, int numChilds,
+                                       List<Mirror> remainingMirrors, Set<Link> ret, int numMirrorsLeft,
+                                       Map<MirrorPair, Link> reusableLinks) {
         List<Mirror> children = new ArrayList<>();
         for(int i = 0; i < numChilds; i++) {
-            Mirror m = connect(root, remainingMirrors, ret, props);
+            Mirror m = connect(root, remainingMirrors, ret, props, reusableLinks);
             if(m != null)
                 children.add(m);
         }
@@ -88,34 +93,39 @@ public class BalancedTreeTopologyStrategy extends TopologyStrategy {
             if(upper > remainingMirrors.size()) continue;
             List<Mirror> currentPartition = remainingMirrors.subList(lower,upper);
             if(m != null && !remainingMirrors.isEmpty()) {
-                ret.addAll(createTree(n, m, currentPartition, props));
+                ret.addAll(createTree(n, m, currentPartition, props, reusableLinks));
             }
             i++;
         }
     }
 
-    /**Creates a link between a root node and the first mirror of a list of mirrors.
-     * Updates the links parameter and removes the newly connected mirror from mirrors parameter.
+    /**Connects a root node to the first mirror in the list, reusing an existing link if available.
+     * Removes the connected mirror from the list.
      *
      * @param root the root {@link Mirror}
      * @param mirrors the {@link List} of {@link Mirror}s of which the first is to be linked to the root
-     * @param links the {@link Set} of {@link Link}s to which the newly created link is added
+     * @param links the {@link Set} of {@link Link}s to which the link is added
      * @param props {@link Properties} of the simulation
+     * @param reusableLinks existing links keyed by their endpoint mirrors
      * @return the child {@link Mirror} which was connected to the root
      */
-    private Mirror connect(Mirror root, List<Mirror> mirrors, Set<Link> links, Properties props) {
+    private Mirror connect(Mirror root, List<Mirror> mirrors, Set<Link> links, Properties props,
+                           Map<MirrorPair, Link> reusableLinks) {
         if(mirrors.isEmpty()) return null;
         Mirror child = mirrors.get(0);
         mirrors.remove(child);
-        Link l = new Link(IDGenerator.getInstance().getNextID(), root, child, 0, props);
+        Link l = reusableLinks.remove(MirrorPair.of(root, child));
+        if(l == null) {
+            l = new Link(IDGenerator.getInstance().getNextID(), root, child, 0, props);
+        }
         root.addLink(l);
         child.addLink(l);
         links.add(l);
         return child;
     }
 
-    /**Recreates all links between the mirrors of the network to adhere to the balanced tree topology.
-     * First calls {@link Link#shutdown()} on all existing links and then recreates the links according to the balanced tree topology.
+    /**Reconciles links with the balanced tree topology, reusing links whose endpoints remain connected
+     * and removing links which are no longer part of the tree.
      *
      * @param n the {@link Network}
      * @param props {@link Properties} of the simulation
@@ -123,14 +133,37 @@ public class BalancedTreeTopologyStrategy extends TopologyStrategy {
      */
     @Override
     public void restartNetwork(Network n, Properties props, int simTime) {
-        super.restartNetwork(n, props, simTime);
-        //create the tree structure
         if(n.getMirrors().isEmpty()) return;
+
+        Map<MirrorPair, Link> reusableLinks = new HashMap<>();
+        for(Link link : n.getLinks()) {
+            if(link.getState() != Link.State.CLOSED) {
+                reusableLinks.putIfAbsent(MirrorPair.of(link.getSource(), link.getTarget()), link);
+            }
+        }
+
         Mirror root = n.getMirrorsSortedById().get(0);
         List<Mirror> mirrors = new ArrayList<>(n.getMirrorsSortedById());
         mirrors.remove(root);
-        Set<Link> links = createTree(n, root, mirrors, props);
+        Set<Link> links = createTree(n, root, mirrors, props, reusableLinks);
+
+        for(Link link : new ArrayList<>(n.getLinks())) {
+            if(!links.contains(link)) {
+                link.shutdown();
+                link.getSource().removeLink(link);
+                link.getTarget().removeLink(link);
+                n.getLinks().remove(link);
+            }
+        }
         n.getLinks().addAll(links);
+    }
+
+    private record MirrorPair(int firstId, int secondId) {
+        private static MirrorPair of(Mirror first, Mirror second) {
+            return first.getID() < second.getID()
+                    ? new MirrorPair(first.getID(), second.getID())
+                    : new MirrorPair(second.getID(), first.getID());
+        }
     }
 
     @Override
