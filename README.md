@@ -9,7 +9,7 @@ This allows to investigate the timing behavior of the network.
 
 ## Installation / Setup
 
-The simulator requires a Java Runtime Environment 17+ ([get it here](https://jdk.java.net/java-se-ri/17)).
+The simulator requires a Java Runtime Environment 27+ ([get it here](https://jdk.java.net/27/)).
 
 To run the example simulation from the paper, download the release (jar) and execute it:
 
