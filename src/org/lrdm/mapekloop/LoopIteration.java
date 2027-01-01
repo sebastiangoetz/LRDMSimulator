@@ -14,6 +14,7 @@ import org.lrdm.topologies.BalancedTreeTopologyStrategy;
 import org.lrdm.topologies.FullyConnectedTopology;
 import org.lrdm.topologies.NConnectedTopology;
 import org.lrdm.util.IDGenerator;
+import org.lrdm.util.RandomUtils;
 
 import java.util.Random;
 import java.util.logging.Level;
@@ -293,7 +294,7 @@ public class LoopIteration {
             TopologyChange topologyChangeAction = Plan.topologyAction(sim, iteration, new FullyConnectedTopology());
 
             if (!Analyze.analyzeActiveLinksComparison(topologyChangeAction, 100)) {
-                Random random = new Random();
+                Random random = RandomUtils.newRandom();
                 int choice = random.nextInt(3 - 1 + 1) + 1;
 
                 if (choice == 3) {
