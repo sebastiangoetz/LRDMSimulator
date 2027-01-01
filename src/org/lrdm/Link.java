@@ -4,6 +4,8 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.Random;
 
+import org.lrdm.util.RandomUtils;
+
 /**A link between two mirrors. Initially is inactive. Gets active after <i>activation_time</i> as soon as both mirrors are <i>ready</i>.
  *
  * @author Sebastian Götz <sebastian.goetz1@tu-dresden.de>
@@ -21,7 +23,7 @@ public class Link {
 	private int endsActiveTime = -1;
 	private final int activationTime;
 
-	private final Random rand = new Random();
+	private final Random rand = RandomUtils.newRandom();
 
 
 	public Link(int id, Mirror source, Mirror target, int initTime, Properties props) {

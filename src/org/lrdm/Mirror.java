@@ -3,6 +3,8 @@ package org.lrdm;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import org.lrdm.util.RandomUtils;
+
 /**A single mirror in an RDM network. Can have the following states: down -&gt; starting -&gt; up -&gt; ready -&gt; stopping -&gt; stopped.
  * Each state change requires time. These times are fetched from the properties, which specify min/max ranges for them. Each mirror will randomlöy  
  * 
@@ -35,17 +37,19 @@ public class Mirror {
 		this.id = id;
 		this.initTime = initTime;
 		// get time to startup
+		Random random = RandomUtils.newRandom();
+
 		int startupTimeMin = Integer.parseInt(props.getProperty("startup_time_min"));
 		int startupTimeMax = Integer.parseInt(props.getProperty("startup_time_max"));
-		startupTime = new Random().nextInt(startupTimeMin, startupTimeMax);
+		startupTime = random.nextInt(startupTimeMin, startupTimeMax);
 
 		int readyTimeMin = Integer.parseInt(props.getProperty("ready_time_min"));
 		int readyTimeMax = Integer.parseInt(props.getProperty("ready_time_max"));
-		readyTime = new Random().nextInt(readyTimeMin, readyTimeMax);
+		readyTime = random.nextInt(readyTimeMin, readyTimeMax);
 
 		int stopTimeMin = Integer.parseInt(props.getProperty("stop_time_min"));
 		int stopTimeMax = Integer.parseInt(props.getProperty("stop_time_max"));
-		stopTime = new Random().nextInt(stopTimeMin,stopTimeMax);
+		stopTime = random.nextInt(stopTimeMin,stopTimeMax);
 		
 		links = new HashSet<>();
 

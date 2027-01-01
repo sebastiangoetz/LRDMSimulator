@@ -9,6 +9,7 @@ import org.lrdm.effectors.Action;
 import org.lrdm.effectors.MirrorChange;
 import org.lrdm.effectors.TargetLinkChange;
 import org.lrdm.util.IDGenerator;
+import org.lrdm.util.RandomUtils;
 
 import java.util.*;
 
@@ -347,7 +348,7 @@ public class NConnectedTopology extends TopologyStrategy {
         }
         for (int i = 0; i < n.getNumTargetLinksPerMirror() / 2; i++) {
 //        add check if(this link is not from the mirror that has one link less than other
-            Random rand = new Random();
+            Random rand = RandomUtils.newRandom();
             int currentIndex = rand.nextInt(n.getMirrors().size() - 1); // maybe -2
             if (!n.getMirrorsSortedById().stream().filter(m -> m.getID() == currentIndex).toList().isEmpty() &&
                     !n.getMirrorsSortedById().stream().filter(m -> m.getID() == currentIndex).toList().get(0).getLinks().isEmpty()) {

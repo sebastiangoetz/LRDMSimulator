@@ -6,6 +6,7 @@ import org.lrdm.topologies.BalancedTreeTopologyStrategy;
 import org.lrdm.topologies.FullyConnectedTopology;
 import org.lrdm.topologies.NConnectedTopology;
 import org.lrdm.topologies.TopologyStrategy;
+import org.lrdm.util.RandomUtils;
 
 import java.util.*;
 import java.util.logging.Level;
@@ -81,7 +82,7 @@ public class Network {
         initialData.increaseReceived(fileSize);
         mirrors.get(0).setDataPackage(initialData);
         faultProbability = Double.parseDouble(props.getProperty("fault_probability"));
-        random = new Random();
+        random = RandomUtils.newRandom();
 
         bandwidthHistory = new HashMap<>();
         activeLinkHistory = new HashMap<>();
